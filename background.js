@@ -6,8 +6,14 @@ let peerConnection = null;
 let dataChannel = null;
 let remoteTabId = null;
 
-const encodeSignal = (payload) => btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-const decodeSignal = (encoded) => JSON.parse(decodeURIComponent(escape(atob(encoded))));
+const encodeSignal = (payload) => btoa(encodeURIComponent(JSON.stringify(payload)));
+const decodeSignal = (encoded) => {
+  try {
+    return JSON.parse(decodeURIComponent(atob(encoded)));
+  } catch (error) {
+    throw new Error('Invalid signaling code');
+  }
+};
 
 const ensurePeerConnection = () => {
   if (peerConnection) {
@@ -65,7 +71,11 @@ const collectIceCandidates = (pc) =>
 
 const applyIceCandidates = async (pc, candidates = []) => {
   for (const candidate of candidates) {
-    await pc.addIceCandidate(candidate);
+    try {
+      await pc.addIceCandidate(candidate);
+    } catch (error) {
+      console.error('Failed to add ICE candidate', error);
+    }
   }
 };
 
@@ -124,7 +134,20 @@ const sendActiveTabUrl = async () => {
   dataChannel.send(JSON.stringify({ type: 'ACTIVE_TAB_URL', url }));
 };
 
+const isShareableUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch (error) {
+    return false;
+  }
+};
+
 const openOrUpdateRemoteTab = async (url) => {
+  if (!isShareableUrl(url)) {
+    return;
+  }
+
   if (remoteTabId) {
     try {
       await chrome.tabs.update(remoteTabId, { url, active: true });
@@ -135,7 +158,7 @@ const openOrUpdateRemoteTab = async (url) => {
   }
 
   const tab = await chrome.tabs.create({ url, active: true });
-  remoteTabId = tab.id ?? null;
+  remoteTabId = tab.id;
 };
 
 chrome.tabs.onActivated.addListener(() => {
@@ -144,6 +167,11 @@ chrome.tabs.onActivated.addListener(() => {
 
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (!changeInfo.url || !tab.active) {
+    return;
+  }
+
+  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (activeTab?.id !== tabId) {
     return;
   }
 
