@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "P2P Tabs Share",
+  "version": "0.1.0",
+  "description": "Share active browser tabs in real-time with another user using WebRTC.",
+  "permissions": ["tabs", "activeTab"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html"
+  }
+}

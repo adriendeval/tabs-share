@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>P2P Tabs Share</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      .w-\[360px\] {
+        width: 360px;
+      }
+      .bg-slate-900 {
+        background-color: rgb(15 23 42);
+      }
+      .text-slate-100 {
+        color: rgb(241 245 249);
+      }
+      .space-y-4 > * + * {
+        margin-top: 1rem;
+      }
+      .p-4 {
+        padding: 1rem;
+      }
+      .text-lg {
+        font-size: 1.125rem;
+      }
+      .font-semibold {
+        font-weight: 600;
+      }
+      .text-xs {
+        font-size: 0.75rem;
+      }
+      .text-slate-400 {
+        color: rgb(148 163 184);
+      }
+      .space-y-2 > * + * {
+        margin-top: 0.5rem;
+      }
+      .rounded-lg {
+        border-radius: 0.5rem;
+      }
+      .bg-slate-800 {
+        background-color: rgb(30 41 59);
+      }
+      .p-3 {
+        padding: 0.75rem;
+      }
+      .text-sm {
+        font-size: 0.875rem;
+      }
+      .font-medium {
+        font-weight: 500;
+      }
+      .w-full {
+        width: 100%;
+      }
+      .rounded {
+        border-radius: 0.25rem;
+      }
+      .px-3 {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+      }
+      .py-2 {
+        padding-top: 0.5rem;
+        padding-bottom: 0.5rem;
+      }
+      .bg-indigo-500 {
+        background-color: rgb(99 102 241);
+      }
+      .hover\:bg-indigo-400:hover {
+        background-color: rgb(129 140 248);
+      }
+      .border {
+        border-width: 1px;
+        border-style: solid;
+      }
+      .border-slate-700 {
+        border-color: rgb(51 65 85);
+      }
+      .bg-emerald-500 {
+        background-color: rgb(16 185 129);
+      }
+      .hover\:bg-emerald-400:hover {
+        background-color: rgb(52 211 153);
+      }
+      .bg-amber-500 {
+        background-color: rgb(245 158 11);
+      }
+      .hover\:bg-amber-400:hover {
+        background-color: rgb(251 191 36);
+      }
+      .border-slate-600 {
+        border-color: rgb(71 85 105);
+      }
+      .hover\:bg-slate-800:hover {
+        background-color: rgb(30 41 59);
+      }
+      .text-rose-400 {
+        color: rgb(251 113 133);
+      }
+      textarea,
+      button {
+        color: inherit;
+        font: inherit;
+      }
+    </style>
+  </head>
+  <body class="w-[360px] bg-slate-900 text-slate-100">
+    <main class="space-y-4 p-4">
+      <header>
+        <h1 class="text-lg font-semibold">P2P Tabs Share</h1>
+        <p class="text-xs text-slate-400">Share active tabs in real-time over WebRTC.</p>
+      </header>
+
+      <section class="space-y-2 rounded-lg bg-slate-800 p-3">
+        <h2 class="text-sm font-medium">1) Generate sharing code</h2>
+        <button
+          id="generate-offer"
+          class="w-full rounded bg-indigo-500 px-3 py-2 text-sm font-medium hover:bg-indigo-400"
+        >
+          Generate code
+        </button>
+        <textarea
+          id="offer-code"
+          rows="4"
+          readonly
+          class="w-full rounded border border-slate-700 bg-slate-900 p-2 text-xs"
+          placeholder="Share this code with your peer"
+        ></textarea>
+      </section>
+
+      <section class="space-y-2 rounded-lg bg-slate-800 p-3">
+        <h2 class="text-sm font-medium">2) Accept peer code</h2>
+        <textarea
+          id="peer-offer"
+          rows="3"
+          class="w-full rounded border border-slate-700 bg-slate-900 p-2 text-xs"
+          placeholder="Paste peer offer code to generate your answer"
+        ></textarea>
+        <button
+          id="accept-offer"
+          class="w-full rounded bg-emerald-500 px-3 py-2 text-sm font-medium hover:bg-emerald-400"
+        >
+          Generate answer code
+        </button>
+        <textarea
+          id="answer-code"
+          rows="3"
+          readonly
+          class="w-full rounded border border-slate-700 bg-slate-900 p-2 text-xs"
+          placeholder="Send this answer back to peer"
+        ></textarea>
+      </section>
+
+      <section class="space-y-2 rounded-lg bg-slate-800 p-3">
+        <h2 class="text-sm font-medium">3) Complete connection</h2>
+        <textarea
+          id="peer-answer"
+          rows="3"
+          class="w-full rounded border border-slate-700 bg-slate-900 p-2 text-xs"
+          placeholder="Paste peer answer code"
+        ></textarea>
+        <button
+          id="accept-answer"
+          class="w-full rounded bg-amber-500 px-3 py-2 text-sm font-medium hover:bg-amber-400"
+        >
+          Complete connection
+        </button>
+      </section>
+
+      <button
+        id="sync-now"
+        class="w-full rounded border border-slate-600 px-3 py-2 text-sm font-medium hover:bg-slate-800"
+      >
+        Send current active tab now
+      </button>
+
+      <p id="status" class="text-xs text-slate-400">Idle</p>
+    </main>
+
+    <script>
+      const status = document.getElementById('status');
+      const offerCode = document.getElementById('offer-code');
+      const answerCode = document.getElementById('answer-code');
+
+      const setStatus = (message, isError = false) => {
+        status.textContent = message;
+        status.className = isError ? 'text-xs text-rose-400' : 'text-xs text-slate-400';
+      };
+
+      const sendMessage = (type, code) =>
+        chrome.runtime.sendMessage({ type, code }).then((response) => {
+          if (response?.error) {
+            throw new Error(response.error);
+          }
+          return response;
+        });
+
+      document.getElementById('generate-offer').addEventListener('click', async () => {
+        try {
+          const response = await sendMessage('CREATE_OFFER');
+          offerCode.value = response.code || '';
+          setStatus('Offer generated. Share it with your peer.');
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      });
+
+      document.getElementById('accept-offer').addEventListener('click', async () => {
+        const peerOffer = document.getElementById('peer-offer').value.trim();
+        if (!peerOffer) {
+          setStatus('Paste an offer code first.', true);
+          return;
+        }
+
+        try {
+          const response = await sendMessage('ACCEPT_OFFER', peerOffer);
+          answerCode.value = response.code || '';
+          setStatus('Answer generated. Send it back to your peer.');
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      });
+
+      document.getElementById('accept-answer').addEventListener('click', async () => {
+        const peerAnswer = document.getElementById('peer-answer').value.trim();
+        if (!peerAnswer) {
+          setStatus('Paste an answer code first.', true);
+          return;
+        }
+
+        try {
+          await sendMessage('ACCEPT_ANSWER', peerAnswer);
+          setStatus('Connected. Active tab URLs will sync automatically.');
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      });
+
+      document.getElementById('sync-now').addEventListener('click', async () => {
+        try {
+          await sendMessage('SEND_ACTIVE_TAB');
+          setStatus('Active tab sent.');
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+      });
+    </script>
+  </body>
+</html>
